@@ -16,8 +16,14 @@ class DatabaseManager {
             request.onerror = () => reject(request.error);
             request.onsuccess = async () => {
                 this.db = request.result;
+                // Wait a bit to ensure database is fully ready
+                await new Promise(resolve => setTimeout(resolve, 50));
                 // Initialize sample data if needed (only on first load)
-                await this.initializeSampleData();
+                try {
+                    await this.initializeSampleData();
+                } catch (error) {
+                    console.log('Sample data initialization error (non-critical):', error);
+                }
                 resolve(this.db);
             };
 
@@ -56,14 +62,16 @@ class DatabaseManager {
     }
 
     async initializeSampleData() {
-        if (!this.db) return;
+        if (!this.db) {
+            // Wait a bit for database to be ready
+            await new Promise(resolve => setTimeout(resolve, 100));
+            if (!this.db) return;
+        }
 
         // Check and create admin user if needed
         try {
             const admin = await this.getUser(null, 'admin');
             if (!admin) {
-                const tx = this.db.transaction('users', 'readwrite');
-                const store = tx.objectStore('users');
                 const adminUser = {
                     username: 'admin',
                     password_hash: this.hashPassword('123'),
@@ -73,14 +81,16 @@ class DatabaseManager {
                     created_at: new Date().toISOString(),
                     updated_at: new Date().toISOString()
                 };
-                await new Promise((resolve, reject) => {
-                    const req = store.add(adminUser);
-                    req.onsuccess = () => resolve();
-                    req.onerror = () => reject(req.error);
-                });
+                // Use createUser method which handles transactions properly
+                try {
+                    await this.createUser(adminUser);
+                } catch (e) {
+                    // Ignore if already exists
+                }
             }
         } catch (error) {
-            // Ignore errors
+            // Ignore errors - admin might already exist
+            console.log('Admin user check:', error.message || 'Already exists');
         }
 
         // Check and create sample scholarships if needed
@@ -123,6 +133,7 @@ class DatabaseManager {
             }
         } catch (error) {
             // Ignore errors
+            console.log('Scholarship initialization:', error.message || 'Already exists');
         }
     }
 
@@ -143,18 +154,19 @@ class DatabaseManager {
 
     // ========== USER CRUD ==========
     async createUser(data) {
-        const tx = this.db.transaction('users', 'readwrite');
-        const store = tx.objectStore('users');
-        
-        // Check if username exists
+        // Check if username exists first (before creating transaction)
         const existing = await this.getUser(null, data.username);
         if (existing) {
             throw new Error('Username already exists');
         }
 
+        // Now create the user in a new transaction
+        const tx = this.db.transaction('users', 'readwrite');
+        const store = tx.objectStore('users');
+
         const user = {
             username: data.username,
-            password_hash: this.hashPassword(data.password),
+            password_hash: data.password_hash || this.hashPassword(data.password || ''),
             first_name: data.first_name,
             last_name: data.last_name,
             email: data.email || null,
@@ -169,6 +181,9 @@ class DatabaseManager {
             const request = store.add(user);
             request.onsuccess = () => resolve(request.result);
             request.onerror = () => reject(request.error);
+            // Keep transaction alive
+            tx.oncomplete = () => {};
+            tx.onerror = () => reject(tx.error);
         });
     }
 
@@ -243,23 +258,43 @@ class DatabaseManager {
         const appStore = tx.objectStore('applications');
         const docStore = tx.objectStore('documents');
 
-        // Delete related applications and documents
-        const appIndex = appStore.index('student_id');
-        const appRequest = appIndex.getAll(userId);
-        appRequest.onsuccess = () => {
-            appRequest.result.forEach(app => appStore.delete(app.application_id));
-        };
-
-        const docIndex = docStore.index('student_id');
-        const docRequest = docIndex.getAll(userId);
-        docRequest.onsuccess = () => {
-            docRequest.result.forEach(doc => docStore.delete(doc.document_id));
-        };
-
         return new Promise((resolve, reject) => {
+            // Delete related applications
+            const appIndex = appStore.index('student_id');
+            const appRequest = appIndex.getAll(userId);
+            appRequest.onsuccess = () => {
+                appRequest.result.forEach(app => {
+                    try {
+                        appStore.delete(app.application_id);
+                    } catch (e) {
+                        // Ignore if already deleted
+                    }
+                });
+            };
+            appRequest.onerror = () => {}; // Continue even if index fails
+
+            // Delete related documents
+            const docIndex = docStore.index('student_id');
+            const docRequest = docIndex.getAll(userId);
+            docRequest.onsuccess = () => {
+                docRequest.result.forEach(doc => {
+                    try {
+                        docStore.delete(doc.document_id);
+                    } catch (e) {
+                        // Ignore if already deleted
+                    }
+                });
+            };
+            docRequest.onerror = () => {}; // Continue even if index fails
+
+            // Delete user
             const request = userStore.delete(userId);
             request.onsuccess = () => resolve(true);
             request.onerror = () => reject(request.error);
+            
+            // Keep transaction alive
+            tx.oncomplete = () => {};
+            tx.onerror = () => reject(tx.error);
         });
     }
 
@@ -281,6 +316,9 @@ class DatabaseManager {
             const request = store.add(scholarship);
             request.onsuccess = () => resolve(request.result);
             request.onerror = () => reject(request.error);
+            // Keep transaction alive
+            tx.oncomplete = () => {};
+            tx.onerror = () => reject(tx.error);
         });
     }
 
@@ -335,30 +373,43 @@ class DatabaseManager {
         const scholarshipStore = tx.objectStore('scholarships');
         const appStore = tx.objectStore('applications');
 
-        // Delete related applications
-        const appIndex = appStore.index('scholarship_id');
-        const appRequest = appIndex.getAll(scholarshipId);
-        appRequest.onsuccess = () => {
-            appRequest.result.forEach(app => appStore.delete(app.application_id));
-        };
-
         return new Promise((resolve, reject) => {
+            // Delete related applications
+            const appIndex = appStore.index('scholarship_id');
+            const appRequest = appIndex.getAll(scholarshipId);
+            appRequest.onsuccess = () => {
+                appRequest.result.forEach(app => {
+                    try {
+                        appStore.delete(app.application_id);
+                    } catch (e) {
+                        // Ignore if already deleted
+                    }
+                });
+            };
+            appRequest.onerror = () => {}; // Continue even if index fails
+
+            // Delete scholarship
             const request = scholarshipStore.delete(scholarshipId);
             request.onsuccess = () => resolve(true);
             request.onerror = () => reject(request.error);
+            
+            // Keep transaction alive
+            tx.oncomplete = () => {};
+            tx.onerror = () => reject(tx.error);
         });
     }
 
     // ========== APPLICATION CRUD ==========
     async createApplication(data) {
-        const tx = this.db.transaction('applications', 'readwrite');
-        const store = tx.objectStore('applications');
-
-        // Check for duplicate
+        // Check for duplicate first (before creating transaction)
         const existing = await this.getApplication(null, data.student_id, data.scholarship_id);
         if (existing && existing.length > 0) {
             throw new Error('Application already exists');
         }
+
+        // Now create the application in a new transaction
+        const tx = this.db.transaction('applications', 'readwrite');
+        const store = tx.objectStore('applications');
 
         const application = {
             student_id: data.student_id,
@@ -375,6 +426,9 @@ class DatabaseManager {
             const request = store.add(application);
             request.onsuccess = () => resolve(request.result);
             request.onerror = () => reject(request.error);
+            // Keep transaction alive
+            tx.oncomplete = () => {};
+            tx.onerror = () => reject(tx.error);
         });
     }
 
