@@ -10,6 +10,7 @@ A complete client-side scholarship management system that runs entirely in the b
 - **Dual Interface**: Separate admin and student portals
 - **No Backend Required**: Runs entirely in the browser
 - **Easy Deployment**: Deploy to Vercel, GitHub Pages, or any static host
+- **Modern UI**: Clean, responsive design with proper link styling and color palette
 
 ## Quick Start
 
@@ -322,11 +323,28 @@ No build process required. Simply:
 
 **Vercel Deployment Issues?**
 - Ensure all files are committed and pushed to GitHub
-- Check Vercel deployment logs for errors
+- Check Vercel deployment logs for errors (click on the deployment in Vercel dashboard)
 - Verify `vercel.json` is in the root directory
 - If files are in a subdirectory, set Root Directory in Vercel project settings
-- Make sure Framework Preset is set to "Other" (not a framework like Next.js)
-- Check that all file paths are relative (not absolute)
+- Make sure Framework Preset is set to **"Other"** (not a framework like Next.js)
+- Check that all file paths in HTML are relative (not absolute)
+- Clear browser cache and try again
+- Check that IndexedDB is supported in your browser (should work in all modern browsers)
+
+## Recent Updates
+
+### UI/UX Improvements
+- **Enhanced Login/Register Pages**: Improved alignment and spacing for better visual hierarchy
+- **Link Styling**: Properly styled hyperlinks with brand color (#8b0000) and smooth hover effects
+- **Input Focus States**: Added visual feedback with border color change when focusing on form inputs
+- **Responsive Design**: Better mobile and tablet support with improved spacing
+- **Color Palette**: Consistent use of dark red (#8b0000) theme throughout authentication pages
+- **Button Styling**: Full-width buttons with hover effects for better user experience
+
+### Bug Fixes
+- **IndexedDB Transaction Errors**: Fixed "transaction has finished" errors on Vercel deployment
+- **Database Initialization**: Improved error handling and timing for sample data creation
+- **Transaction Management**: Better handling of async operations in database transactions
 
 ## License
 

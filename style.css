@@ -1,7 +1,11 @@
 /* ===== Global ===== */
 * { box-sizing: border-box; margin: 0; padding: 0; font-family: Arial, sans-serif; }
 body { background: #f0f2f5; color: #333; }
-a { text-decoration: none; color: inherit; }
+a { text-decoration: none; }
+/* Links in content areas */
+.content a, .sidebar a {
+  color: inherit;
+}
 
 /* Sidebar */
 .sidebar {
@@ -45,11 +49,67 @@ button { padding: 8px 14px; border: none; border-radius: 6px; cursor: pointer; }
 
 /* Auth Pages */
 .auth-container {
-  width: 400px; margin: 80px auto; background: #fff;
-  padding: 28px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+  width: 400px; 
+  margin: 80px auto; 
+  background: #fff;
+  padding: 28px; 
+  border-radius: 10px; 
+  box-shadow: 0 2px 10px rgba(0,0,0,0.1);
 }
-.auth-container h2 { text-align: center; margin-bottom: 20px; }
-.auth-container input, .auth-container select { width: 100%; padding: 12px; margin: 8px 0; border-radius: 6px; border: 1px solid #ccc; }
+.auth-container h2 { 
+  text-align: center; 
+  margin-bottom: 20px; 
+  color: #8b0000;
+  font-size: 28px;
+}
+.auth-container input, .auth-container select { 
+  width: 100%; 
+  padding: 12px; 
+  margin: 8px 0; 
+  border-radius: 6px; 
+  border: 1px solid #ccc;
+  box-sizing: border-box;
+  font-size: 14px;
+}
+.auth-container input:focus {
+  outline: none;
+  border-color: #8b0000;
+  box-shadow: 0 0 0 2px rgba(139, 0, 0, 0.1);
+}
+.auth-actions {
+  margin-top: 20px;
+  text-align: center;
+}
+.auth-actions button {
+  width: 100%;
+  padding: 12px;
+  font-size: 16px;
+  font-weight: 600;
+  transition: background 0.3s ease;
+}
+.auth-actions button:hover {
+  background: #600000;
+}
+.auth-container a {
+  color: #8b0000;
+  text-decoration: none;
+  font-weight: 500;
+  transition: color 0.3s ease;
+}
+.auth-container a:hover {
+  color: #600000;
+  text-decoration: underline;
+}
+.auth-container .muted {
+  color: #666;
+  font-size: 14px;
+}
+.auth-container .muted a {
+  color: #8b0000;
+}
+.auth-container .muted a:hover {
+  color: #600000;
+}
 
 /* Modal */
 .modal {
