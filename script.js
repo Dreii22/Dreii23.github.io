@@ -1,10 +1,16 @@
 // ===== LOGIN CHECK =====
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
+  // Wait for API to initialize
+  if (window.api) {
+    await window.api.init();
+  }
+
   const publicPages = ['login.html','register.html'];
   const currentPage = window.location.pathname.split("/").pop();
 
-  // Redirect to login if not logged in
-  if (!localStorage.getItem('loggedIn') && !publicPages.includes(currentPage)) {
+  // Check session instead of localStorage
+  const session = window.api ? window.api.getCurrentUser() : null;
+  if (!session && !publicPages.includes(currentPage)) {
     window.location.href = 'login.html';
   }
 
@@ -39,26 +45,28 @@ function simpleTableFilter(tableId, inputId){
   });
 }
 
-// ===== PLACEHOLDER FUNCTION =====
-function placeholder(msg){ alert(msg + " (placeholder)"); }
-
 // ===== LOGIN FUNCTION =====
-function login(){
+async function login(){
   const u = document.getElementById('username').value;
   const p = document.getElementById('password').value;
   const errorDiv = document.getElementById('errorMsg');
 
-  // example front-end account: admin / 123
-  if(u === 'admin' && p === '123'){
-    localStorage.setItem('loggedIn', 'true');
-    window.location.href = 'index.html';
-  } else {
-    errorDiv.textContent = "Invalid username or password";
+  try {
+    const result = await window.api.login(u, p);
+    if (result.success) {
+      window.location.href = 'index.html';
+    } else {
+      errorDiv.textContent = result.message || "Invalid username or password";
+    }
+  } catch (error) {
+    errorDiv.textContent = "Login failed. Please try again.";
   }
 }
 
 // ===== LOGOUT FUNCTION =====
 function logout(){
-  localStorage.removeItem('loggedIn');
+  if (window.api) {
+    window.api.logout();
+  }
   window.location.href = 'login.html';
 }
