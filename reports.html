@@ -35,8 +35,8 @@
       <option>Approved</option>
       <option>Rejected</option>
     </select>
-    <button class="btn-primary" onclick="placeholder('Generate PDF')">Generate PDF</button>
-    <button class="btn-muted" onclick="placeholder('Generate Excel')">Generate Excel</button>
+    <button class="btn-primary" onclick="exportAllReports()">Export All</button>
+    <button class="btn-muted" onclick="loadReports()">Refresh</button>
   </div>
 
   <div class="table-wrap">
@@ -45,18 +45,7 @@
         <tr><th>Applicant</th><th>Program</th><th>Status</th><th>Date</th><th>Action</th></tr>
       </thead>
       <tbody>
-        <tr>
-          <td>Juan Dela Cruz</td><td>Architecture</td><td>Pending</td><td>06-21-2025</td>
-          <td><button onclick="placeholder('Download Report')">Download</button></td>
-        </tr>
-        <tr>
-          <td>Gumayerpy</td><td>IT</td><td>Approved</td><td>07-19-2025</td>
-          <td><button onclick="placeholder('Download Report')">Download</button></td>
-        </tr>
-        <tr>
-          <td>Allen Kalbo</td><td>Engineering</td><td>Approved</td><td>08-29-2025</td>
-          <td><button onclick="placeholder('Download Report')">Download</button></td>
-        </tr>
+        <!-- Data will be loaded dynamically -->
       </tbody>
     </table>
   </div>
@@ -65,5 +54,6 @@
 <script src="js/database.js"></script>
 <script src="js/api.js"></script>
 <script src="script.js"></script>
+<script src="js/admin.js"></script>
 </body>
 </html>

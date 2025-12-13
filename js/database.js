@@ -14,8 +14,10 @@ class DatabaseManager {
             const request = indexedDB.open(this.dbName, this.version);
 
             request.onerror = () => reject(request.error);
-            request.onsuccess = () => {
+            request.onsuccess = async () => {
                 this.db = request.result;
+                // Initialize sample data if needed (only on first load)
+                await this.initializeSampleData();
                 resolve(this.db);
             };
 
@@ -49,9 +51,19 @@ class DatabaseManager {
                     docStore.createIndex('student_id', 'student_id');
                     docStore.createIndex('status', 'status');
                 }
+            };
+        });
+    }
 
-                // Initialize default admin user
-                const userStore = event.target.transaction.objectStore('users');
+    async initializeSampleData() {
+        if (!this.db) return;
+
+        // Check and create admin user if needed
+        try {
+            const admin = await this.getUser(null, 'admin');
+            if (!admin) {
+                const tx = this.db.transaction('users', 'readwrite');
+                const store = tx.objectStore('users');
                 const adminUser = {
                     username: 'admin',
                     password_hash: this.hashPassword('123'),
@@ -61,9 +73,57 @@ class DatabaseManager {
                     created_at: new Date().toISOString(),
                     updated_at: new Date().toISOString()
                 };
-                userStore.add(adminUser);
-            };
-        });
+                await new Promise((resolve, reject) => {
+                    const req = store.add(adminUser);
+                    req.onsuccess = () => resolve();
+                    req.onerror = () => reject(req.error);
+                });
+            }
+        } catch (error) {
+            // Ignore errors
+        }
+
+        // Check and create sample scholarships if needed
+        try {
+            const scholarships = await this.getScholarship();
+            if (scholarships.length === 0) {
+                const sampleScholarships = [
+                    {
+                        name: 'Mayor Liza Scholarship',
+                        description: 'For students with good grades in Balayan.',
+                        deadline: '2026-01-15',
+                        status: 'active',
+                        created_at: new Date().toISOString(),
+                        updated_at: new Date().toISOString()
+                    },
+                    {
+                        name: 'Gov. Vilma Scholarship',
+                        description: 'For students with high grades in Batangas.',
+                        deadline: '2026-02-10',
+                        status: 'active',
+                        created_at: new Date().toISOString(),
+                        updated_at: new Date().toISOString()
+                    },
+                    {
+                        name: 'Athlete Scholarship',
+                        description: 'For outstanding athletic students.',
+                        deadline: '2026-03-12',
+                        status: 'active',
+                        created_at: new Date().toISOString(),
+                        updated_at: new Date().toISOString()
+                    }
+                ];
+                for (const sch of sampleScholarships) {
+                    try {
+                        await this.createScholarship(sch);
+                    } catch (e) {
+                        // Ignore if exists
+                    }
+                }
+            }
+        } catch (error) {
+            // Ignore errors
+        }
     }
 
     hashPassword(password) {
@@ -319,73 +379,71 @@ class DatabaseManager {
     }
 
     async getApplication(applicationId = null, studentId = null, scholarshipId = null, status = null) {
-        const tx = this.db.transaction(['applications', 'users', 'scholarships'], 'readonly');
-        const appStore = tx.objectStore('applications');
-        const userStore = tx.objectStore('users');
-        const scholarshipStore = tx.objectStore('scholarships');
+        // First, get applications
+        const appTx = this.db.transaction('applications', 'readonly');
+        const appStore = appTx.objectStore('applications');
 
-        return new Promise(async (resolve, reject) => {
-            try {
-                let apps = [];
+        let apps = [];
 
-                if (applicationId) {
-                    const app = await new Promise((res, rej) => {
-                        const req = appStore.get(applicationId);
-                        req.onsuccess = () => res(req.result);
-                        req.onerror = () => rej(req.error);
-                    });
-                    if (app) apps = [app];
-                } else {
-                    let allApps = await new Promise((res, rej) => {
-                        const req = appStore.getAll();
-                        req.onsuccess = () => res(req.result || []);
-                        req.onerror = () => rej(req.error);
-                    });
+        if (applicationId) {
+            const app = await new Promise((res, rej) => {
+                const req = appStore.get(applicationId);
+                req.onsuccess = () => res(req.result);
+                req.onerror = () => rej(req.error);
+            });
+            if (app) apps = [app];
+        } else {
+            let allApps = await new Promise((res, rej) => {
+                const req = appStore.getAll();
+                req.onsuccess = () => res(req.result || []);
+                req.onerror = () => rej(req.error);
+            });
 
-                    if (studentId) {
-                        const index = appStore.index('student_id');
-                        allApps = await new Promise((res, rej) => {
-                            const req = index.getAll(studentId);
-                            req.onsuccess = () => res(req.result || []);
-                            req.onerror = () => rej(req.error);
-                        });
-                    }
-                    if (scholarshipId) {
-                        const index = appStore.index('scholarship_id');
-                        allApps = allApps.filter(app => app.scholarship_id === scholarshipId);
-                    }
-                    if (status) {
-                        const index = appStore.index('status');
-                        allApps = allApps.filter(app => app.status === status);
-                    }
-                    apps = allApps;
-                }
-
-                // Join with users and scholarships
-                const result = await Promise.all(apps.map(async (app) => {
-                    const user = await new Promise((res, rej) => {
-                        const req = userStore.get(app.student_id);
-                        req.onsuccess = () => res(req.result);
-                        req.onerror = () => rej(req.error);
-                    });
-                    const scholarship = await new Promise((res, rej) => {
-                        const req = scholarshipStore.get(app.scholarship_id);
-                        req.onsuccess = () => res(req.result);
-                        req.onerror = () => rej(req.error);
-                    });
-
-                    return {
-                        ...app,
-                        student_name: user ? `${user.first_name} ${user.last_name}` : null,
-                        scholarship_name: scholarship ? scholarship.name : null
-                    };
-                }));
-
-                resolve(applicationId ? result[0] : result);
-            } catch (error) {
-                reject(error);
+            if (studentId) {
+                const index = appStore.index('student_id');
+                allApps = await new Promise((res, rej) => {
+                    const req = index.getAll(studentId);
+                    req.onsuccess = () => res(req.result || []);
+                    req.onerror = () => rej(req.error);
+                });
             }
-        });
+            if (scholarshipId) {
+                allApps = allApps.filter(app => app.scholarship_id === scholarshipId);
+            }
+            if (status) {
+                allApps = allApps.filter(app => app.status === status);
+            }
+            apps = allApps;
+        }
+
+        // Now join with users and scholarships in separate transactions
+        const result = await Promise.all(apps.map(async (app) => {
+            // Get user
+            const userTx = this.db.transaction('users', 'readonly');
+            const userStore = userTx.objectStore('users');
+            const user = await new Promise((res, rej) => {
+                const req = userStore.get(app.student_id);
+                req.onsuccess = () => res(req.result);
+                req.onerror = () => rej(req.error);
+            });
+
+            // Get scholarship
+            const schTx = this.db.transaction('scholarships', 'readonly');
+            const schStore = schTx.objectStore('scholarships');
+            const scholarship = await new Promise((res, rej) => {
+                const req = schStore.get(app.scholarship_id);
+                req.onsuccess = () => res(req.result);
+                req.onerror = () => rej(req.error);
+            });
+
+            return {
+                ...app,
+                student_name: user ? `${user.first_name} ${user.last_name}` : null,
+                scholarship_name: scholarship ? scholarship.name : null
+            };
+        }));
+
+        return applicationId ? result[0] : result;
     }
 
     async updateApplication(applicationId, updates) {

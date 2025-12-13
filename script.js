@@ -70,3 +70,36 @@ function logout(){
   }
   window.location.href = 'login.html';
 }
+
+// ===== REGISTER FUNCTION =====
+async function register(){
+  const firstName = document.getElementById('reg-firstname')?.value;
+  const lastName = document.getElementById('reg-lastname')?.value;
+  const username = document.getElementById('reg-username')?.value;
+  const password = document.getElementById('reg-password')?.value;
+  const errorDiv = document.getElementById('regErrorMsg');
+
+  if (!firstName || !lastName || !username || !password) {
+    if (errorDiv) errorDiv.textContent = "All fields are required";
+    return;
+  }
+
+  if (password.length < 6) {
+    if (errorDiv) errorDiv.textContent = "Password must be at least 6 characters";
+    return;
+  }
+
+  try {
+    await window.api.createUser({
+      username,
+      password,
+      first_name: firstName,
+      last_name: lastName,
+      role: 'admin'
+    });
+    alert('Registration successful! Redirecting to login...');
+    window.location.href = 'login.html';
+  } catch (error) {
+    if (errorDiv) errorDiv.textContent = error.error || "Registration failed";
+  }
+}

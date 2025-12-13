@@ -8,12 +8,13 @@
 <body>
 <div class="auth-container">
   <h2>Register</h2>
-  <input placeholder="First Name" />
-  <input placeholder="Last Name" />
-  <input placeholder="Username" />
-  <input type="password" placeholder="Password" />
+  <input id="reg-firstname" placeholder="First Name" required />
+  <input id="reg-lastname" placeholder="Last Name" required />
+  <input id="reg-username" placeholder="Username" required />
+  <input id="reg-password" type="password" placeholder="Password" required />
+  <div style="text-align:center; color:red; margin-top:10px;" id="regErrorMsg"></div>
   <div class="auth-actions">
-    <button class="btn-primary" onclick="alert('Registered! Redirecting to login'); window.location='login.html';">Register</button>
+    <button class="btn-primary" onclick="register()">Register</button>
   </div>
   <p style="text-align:center; margin-top:12px;">
     Already have an account? <a href="login.html">Login</a>
