@@ -23,7 +23,7 @@
 <main class="content">
   <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
     <h3>Scholarship List</h3>
-    <button class="btn-primary" onclick="placeholder('Add Scholarship')">+ Add Scholarship</button>
+    <button class="btn-primary" onclick="showScholarshipModal()">+ Add Scholarship</button>
   </div>
 
   <div class="table-wrap">
@@ -32,26 +32,15 @@
         <tr><th>Name</th><th>Description</th><th>Action</th></tr>
       </thead>
       <tbody>
-        <tr>
-          <td>Mayor Liza Scholarship</td>
-          <td>For students with good grades in Balayan.</td>
-          <td><button onclick="placeholder('Edit Scholarship')">Edit</button></td>
-        </tr>
-        <tr>
-          <td>Gov. Vilma Scholarship</td>
-          <td>For students with high grades in Batangas.</td>
-          <td><button onclick="placeholder('Edit Scholarship')">Edit</button></td>
-        </tr>
-        <tr>
-          <td>Athlete Scholarship</td>
-          <td>For outstanding athletic students.</td>
-          <td><button onclick="placeholder('Edit Scholarship')">Edit</button></td>
-        </tr>
+        <!-- Data will be loaded dynamically -->
       </tbody>
     </table>
   </div>
 </main>
 
+<script src="js/database.js"></script>
+<script src="js/api.js"></script>
 <script src="script.js"></script>
+<script src="js/admin.js"></script>
 </body>
 </html>

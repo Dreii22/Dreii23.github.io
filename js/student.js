@@ -1,33 +1,12 @@
 /* student.js
    - handles form validation for login/register
-   - mock-data rendering for dashboard, applications, documents
-   - file upload handling (client-only)
+   - data rendering for dashboard, applications, documents
+   - uses IndexedDB via API layer
 */
 
-(() => {
-  // --- Simple "auth" simulation (client-side only) ---
-  const STORAGE_USER_KEY = 'sms_student_user';
-  const STORAGE_APPS_KEY = 'sms_student_apps';
-  const STORAGE_DOCS_KEY = 'sms_student_docs';
-
-  // Mock scholarships (would come from server in real app)
-  const mockScholarships = [
-    {id: 101, title: "Mayor Liza Scholarship", deadline: "2026-01-15", description: "For high-performing local students."},
-    {id: 102, title: "Gov. Vilma Scholarship", deadline: "2026-02-10", description: "Financial assistance for qualified students."},
-    {id: 103, title: "Athlete Scholarship", deadline: "2026-03-12", description: "Supports student athletes."}
-  ];
-
-  // Mock existing applications if none saved
-  function ensureMockApps(){
-    if(!localStorage.getItem(STORAGE_APPS_KEY)){
-      const mock = [
-        {appId:2001, scholarship:"Mayor Liza Scholarship", date:"2025-10-05", status:"Pending"},
-        {appId:2002, scholarship:"Athlete Scholarship", date:"2025-08-22", status:"Approved"}
-      ];
-      localStorage.setItem(STORAGE_APPS_KEY, JSON.stringify(mock));
-    }
-  }
-  ensureMockApps();
+(async () => {
+  // Wait for API to initialize
+  await window.api.init();
 
   // --- Utility functions ---
   function $(id){ return document.getElementById(id); }
@@ -36,9 +15,8 @@
   // --- AUTH: register form ---
   const regForm = $('student-register-form');
   if(regForm){
-    regForm.addEventListener('submit', (e) => {
+    regForm.addEventListener('submit', async (e) => {
       e.preventDefault();
-      // fields
       const firstName = $('firstName').value.trim();
       const lastName = $('lastName').value.trim();
       const email = $('email').value.trim();
@@ -57,19 +35,28 @@
 
       if(!ok) return;
 
-      // save to localStorage as "registered user"
-      const user = {firstName,lastName,email,birthdate,username};
-      localStorage.setItem(STORAGE_USER_KEY, JSON.stringify(user));
-
-      alert('Account created (client-only). You can now sign in.');
-      window.location.href = 'student-login.html';
+      try {
+        await window.api.createUser({
+          username,
+          password,
+          first_name: firstName,
+          last_name: lastName,
+          email,
+          birthdate,
+          role: 'student'
+        });
+        alert('Account created! You can now sign in.');
+        window.location.href = 'student-login.html';
+      } catch (error) {
+        showError('err-reg-username', error.error || 'Registration failed');
+      }
     });
   }
 
   // --- AUTH: login form ---
   const loginForm = $('student-login-form');
   if(loginForm){
-    loginForm.addEventListener('submit', (e) => {
+    loginForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       const username = $('s-username').value.trim();
       const password = $('s-password').value;
@@ -80,29 +67,27 @@
 
       if(!ok) return;
 
-      // simple check: if a user exists in localStorage match username; else allow and create a demo user
-      const savedUser = JSON.parse(localStorage.getItem(STORAGE_USER_KEY) || 'null');
-      if(savedUser && savedUser.username && savedUser.username !== username){
-        // allow but warn: in real app check credentials
-        // we'll allow any username for demo; but keep the user's display name in localStorage session
+      try {
+        const result = await window.api.login(username, password);
+        if (result.success) {
+          window.location.href = 'student-dashboard.html';
+        } else {
+          showError('err-password', result.message || 'Invalid credentials');
+        }
+      } catch (error) {
+        showError('err-password', 'Login failed. Please try again.');
       }
-
-      // set "session" in sessionStorage
-      sessionStorage.setItem('sms_student_session', JSON.stringify({username}));
-
-      // redirect to dashboard
-      window.location.href = 'student-dashboard.html';
     });
   }
 
-  // --- SIGN OUT (simple) ---
+  // --- SIGN OUT ---
   function setupSignouts(){
     const signouts = ['signout-link','signout-link-2','signout-link-3'];
     signouts.forEach(id => {
       const el = document.getElementById(id);
       if(el) el.addEventListener('click', (ev)=>{
         ev.preventDefault();
-        sessionStorage.removeItem('sms_student_session');
+        window.api.logout();
         window.location.href = 'student-login.html';
       });
     });
@@ -111,45 +96,57 @@
 
   // --- Dashboard rendering ---
   if(document.querySelector('#student-name')){
-    const session = JSON.parse(sessionStorage.getItem('sms_student_session') || 'null');
-    const user = JSON.parse(localStorage.getItem(STORAGE_USER_KEY) || 'null');
-    const displayName = (user && user.firstName) ? `${user.firstName}` : (session && session.username) ? session.username : 'Student';
+    const session = window.api.getCurrentUser();
+    if (!session) {
+      window.location.href = 'student-login.html';
+      return;
+    }
+
+    const user = await window.api.getUser(session.user_id);
+    const displayName = user ? `${user.first_name}` : session.username;
     $('student-name').textContent = displayName;
 
-    // scholarships
-    $('total-scholarships').textContent = mockScholarships.length;
-    const apps = JSON.parse(localStorage.getItem(STORAGE_APPS_KEY) || '[]');
+    // Load data
+    const scholarships = await window.api.getScholarships('active');
+    $('total-scholarships').textContent = scholarships.length;
+
+    const apps = await window.api.getApplications(session.user_id);
     $('my-applications-count').textContent = apps.length;
-    const docs = JSON.parse(localStorage.getItem(STORAGE_DOCS_KEY) || '[]');
+
+    const docs = await window.api.getDocuments(session.user_id);
     $('submitted-docs-count').textContent = docs.length;
 
     // render scholarship list
     const list = $('scholarship-list');
     if(list){
       list.innerHTML = '';
-      mockScholarships.forEach(s => {
+      scholarships.forEach(s => {
         const item = document.createElement('div');
         item.className = 'item';
-        item.innerHTML = `<strong>${s.title}</strong> <div class="muted">Deadline: ${s.deadline}</div>
-          <div style="margin-top:8px"><button class="btn small" data-id="${s.id}">Apply</button></div>`;
+        item.innerHTML = `<strong>${s.name}</strong> <div class="muted">Deadline: ${s.deadline || 'N/A'}</div>
+          <div style="margin-top:8px"><button class="btn small" data-id="${s.scholarship_id}">Apply</button></div>`;
         list.appendChild(item);
       });
 
-      // handle apply button -> creates a new application (client-side)
-      list.addEventListener('click', (ev) => {
+      // handle apply button
+      list.addEventListener('click', async (ev) => {
         if(ev.target && ev.target.matches('button[data-id]')){
-          const id = +ev.target.dataset.id;
-          const scholarship = mockScholarships.find(x=>x.id===id);
+          const scholarshipId = +ev.target.dataset.id;
+          const scholarship = scholarships.find(x=>x.scholarship_id===scholarshipId);
           if(!scholarship) return;
-          // add application
-          const apps = JSON.parse(localStorage.getItem(STORAGE_APPS_KEY) || '[]');
-          const nextId = apps.length ? Math.max(...apps.map(a=>a.appId)) + 1 : 2001;
-          const newApp = { appId: nextId, scholarship: scholarship.title, date: new Date().toISOString().slice(0,10), status: "Pending" };
-          apps.push(newApp);
-          localStorage.setItem(STORAGE_APPS_KEY, JSON.stringify(apps));
-          alert('Application submitted (client-only).');
-          // update counts
-          $('my-applications-count').textContent = apps.length;
+
+          try {
+            await window.api.createApplication({
+              student_id: session.user_id,
+              scholarship_id: scholarshipId,
+              program: user.program || 'General'
+            });
+            alert('Application submitted!');
+            // Reload page to update counts
+            window.location.reload();
+          } catch (error) {
+            alert(error.error || 'Failed to submit application');
+          }
         }
       });
     }
@@ -160,67 +157,79 @@
   const appSearch = $('app-search');
   const filterStatus = $('filter-status');
 
-  function renderApplications(){
+  async function renderApplications(){
     if(!appsTableBody) return;
-    const apps = JSON.parse(localStorage.getItem(STORAGE_APPS_KEY) || '[]');
+    const session = window.api.getCurrentUser();
+    if (!session) return;
+
+    const apps = await window.api.getApplications(session.user_id);
     const q = appSearch ? appSearch.value.trim().toLowerCase() : '';
     const statusFilter = filterStatus ? filterStatus.value : '';
+
     appsTableBody.innerHTML = '';
     const filtered = apps.filter(a => {
       if(statusFilter && a.status !== statusFilter) return false;
-      if(q && !(String(a.appId).includes(q) || a.scholarship.toLowerCase().includes(q) || a.status.toLowerCase().includes(q))) return false;
+      if(q && !(String(a.application_id).includes(q) || (a.scholarship_name && a.scholarship_name.toLowerCase().includes(q)) || a.status.toLowerCase().includes(q))) return false;
       return true;
     });
+
     filtered.forEach(a => {
       const tr = document.createElement('tr');
-      tr.innerHTML = `<td>${a.appId}</td>
-                      <td>${a.scholarship}</td>
-                      <td>${a.date}</td>
+      tr.innerHTML = `<td>${a.application_id}</td>
+                      <td>${a.scholarship_name || 'N/A'}</td>
+                      <td>${a.date_applied}</td>
                       <td>${a.status}</td>
-                      <td><button class="btn small" data-appid="${a.appId}">View</button></td>`;
+                      <td><button class="btn small" data-appid="${a.application_id}">View</button></td>`;
       appsTableBody.appendChild(tr);
     });
   }
 
   if(appsTableBody){
-    renderApplications();
+    await renderApplications();
     if(appSearch) appSearch.addEventListener('input', renderApplications);
     if(filterStatus) filterStatus.addEventListener('change', renderApplications);
-    // handle view button (simple)
-    appsTableBody.addEventListener('click', (ev)=>{
+    appsTableBody.addEventListener('click', async (ev)=>{
       if(ev.target && ev.target.matches('button[data-appid]')){
         const id = +ev.target.dataset.appid;
-        const apps = JSON.parse(localStorage.getItem(STORAGE_APPS_KEY) || '[]');
-        const app = apps.find(a=>a.appId===id);
+        const apps = await window.api.getApplications();
+        const app = apps.find(a=>a.application_id===id);
         if(app){
-          alert(`Application ${app.appId}\nScholarship: ${app.scholarship}\nDate: ${app.date}\nStatus: ${app.status}`);
+          alert(`Application ${app.application_id}\nScholarship: ${app.scholarship_name}\nDate: ${app.date_applied}\nStatus: ${app.status}`);
         }
       }
     });
   }
 
-  // --- Documents upload (client-only) ---
+  // --- Documents upload ---
   const docForm = $('doc-upload-form');
   const submittedList = $('submitted-list');
 
-  function renderDocs(){
+  async function renderDocs(){
     if(!submittedList) return;
-    const docs = JSON.parse(localStorage.getItem(STORAGE_DOCS_KEY) || '[]');
+    const session = window.api.getCurrentUser();
+    if (!session) return;
+
+    const docs = await window.api.getDocuments(session.user_id);
     submittedList.innerHTML = '';
-    docs.forEach((d, idx) => {
+    docs.forEach((d) => {
       const li = document.createElement('li');
       li.className = 'item';
-      li.innerHTML = `<strong>${d.typeLabel}</strong> — ${d.fileName} <div class="muted">Status: ${d.status}</div>`;
+      li.innerHTML = `<strong>${d.document_type}</strong> — ${d.file_name} <div class="muted">Status: ${d.status}</div>`;
       submittedList.appendChild(li);
     });
   }
 
   if(docForm){
-    docForm.addEventListener('submit', (ev) => {
+    docForm.addEventListener('submit', async (ev) => {
       ev.preventDefault();
+      const session = window.api.getCurrentUser();
+      if (!session) {
+        alert('Please login first');
+        return;
+      }
+
       const docType = $('doc-type').value;
       const docFileEl = $('doc-file');
-      // validation
       let ok = true;
       if(!docType){ showError('err-doc-type','Select a document'); ok=false } else showError('err-doc-type','');
       if(!docFileEl || !docFileEl.files || docFileEl.files.length === 0){ showError('err-doc-file','Select a PDF file'); ok=false } else {
@@ -228,33 +237,23 @@
         if(f.type !== 'application/pdf'){ showError('err-doc-file','Only PDF allowed'); ok=false } else showError('err-doc-file','');
       }
       if(!ok) return;
+
       const f = docFileEl.files[0];
-      const docs = JSON.parse(localStorage.getItem(STORAGE_DOCS_KEY) || '[]');
-      const typeLabel = $('doc-type').selectedOptions[0].textContent;
-      docs.push({ type: docType, typeLabel, fileName: f.name, status: 'Pending', uploadedAt: new Date().toISOString() });
-      localStorage.setItem(STORAGE_DOCS_KEY, JSON.stringify(docs));
-      alert('Document uploaded (client-only).');
-      renderDocs();
-      // reset form
-      docForm.reset();
+      try {
+        await window.api.createDocument({
+          student_id: session.user_id,
+          document_type: docType,
+          file_name: f.name,
+          file_size: f.size
+        });
+        alert('Document uploaded!');
+        await renderDocs();
+        docForm.reset();
+      } catch (error) {
+        alert('Failed to upload document');
+      }
     });
-    // initial render
-    renderDocs();
+    await renderDocs();
   }
-
-  // --- small helpers for page load ---
-  function safeInit(){
-    // any page-specific initial tasks
-    try { renderApplications(); } catch(e){}
-    try { renderDocs(); } catch(e){}
-  }
-  safeInit();
-
-  // expose for debugging (optional)
-  window.sms = {
-    mockScholarships,
-    getApps: ()=>JSON.parse(localStorage.getItem(STORAGE_APPS_KEY)||'[]'),
-    getDocs: ()=>JSON.parse(localStorage.getItem(STORAGE_DOCS_KEY)||'[]')
-  };
 
 })();

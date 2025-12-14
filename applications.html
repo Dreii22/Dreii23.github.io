@@ -23,13 +23,13 @@
 <main class="content">
   <div class="controls">
     <input type="text" id="appSearch" data-table-search="appsTable" placeholder="Search applications..." />
-    <select>
+    <select id="statusFilter" onchange="filterApplications()">
       <option value="">All Status</option>
-      <option>Pending</option>
-      <option>Approved</option>
-      <option>Rejected</option>
+      <option value="pending">Pending</option>
+      <option value="approved">Approved</option>
+      <option value="rejected">Rejected</option>
     </select>
-    <button class="btn-primary" onclick="placeholder('Apply Filter')">Apply</button>
+    <button class="btn-primary" onclick="loadApplications()">Refresh</button>
   </div>
 
   <div class="table-wrap">
@@ -38,32 +38,15 @@
         <tr><th>Applicant</th><th>Date</th><th>Program</th><th>Status</th><th>Action</th></tr>
       </thead>
       <tbody>
-        <tr>
-          <td>Juan Dela Cruz</td>
-          <td>06-21-2025</td>
-          <td>Architecture</td>
-          <td>Pending</td>
-          <td><button onclick="placeholder('View Application')">View</button></td>
-        </tr>
-        <tr>
-          <td>Allen Emerson</td>
-          <td>07-14-2025</td>
-          <td>Engineering</td>
-          <td>Pending</td>
-          <td><button onclick="placeholder('View Application')">View</button></td>
-        </tr>
-        <tr>
-          <td>Allen Kalbo</td>
-          <td>08-23-2025</td>
-          <td>IT</td>
-          <td>Approved</td>
-          <td><button onclick="placeholder('View Application')">View</button></td>
-        </tr>
+        <!-- Data will be loaded dynamically -->
       </tbody>
     </table>
   </div>
 </main>
 
+<script src="js/database.js"></script>
+<script src="js/api.js"></script>
 <script src="script.js"></script>
+<script src="js/admin.js"></script>
 </body>
 </html>
