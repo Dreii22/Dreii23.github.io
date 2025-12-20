@@ -408,6 +408,157 @@ class DatabaseManager:
         
         return True
     
+    # ========== REQUIREMENT CRUD OPERATIONS ==========
+    
+    def create_requirement(self, scholarship_id, name, description=None, required=True):
+        """Create a new requirement for a scholarship"""
+        self.connect()
+        self.cursor.execute("""
+            INSERT INTO requirements (scholarship_id, name, description, required)
+            VALUES (?, ?, ?, ?)
+        """, (scholarship_id, name, description, required))
+        requirement_id = self.cursor.lastrowid
+        self.conn.commit()
+        self.close()
+        return requirement_id
+    
+    def get_requirement(self, requirement_id=None, scholarship_id=None):
+        """Retrieve requirement(s)"""
+        try:
+            self.connect()
+            if requirement_id:
+                self.cursor.execute("SELECT * FROM requirements WHERE requirement_id = ?", 
+                                  (requirement_id,))
+                row = self.cursor.fetchone()
+                return dict(row) if row else None
+            elif scholarship_id:
+                self.cursor.execute("SELECT * FROM requirements WHERE scholarship_id = ?",
+                                  (scholarship_id,))
+                rows = self.cursor.fetchall()
+                return [dict(row) for row in rows]
+            else:
+                self.cursor.execute("SELECT * FROM requirements")
+                rows = self.cursor.fetchall()
+                return [dict(row) for row in rows]
+        finally:
+            self.close()
+    
+    def update_requirement(self, requirement_id, **kwargs):
+        """Update requirement"""
+        allowed_fields = ['name', 'description', 'required']
+        updates = []
+        values = []
+        
+        for field, value in kwargs.items():
+            if field in allowed_fields:
+                updates.append(f"{field} = ?")
+                values.append(value)
+        
+        if not updates:
+            return False
+        
+        self.connect()
+        values.append(requirement_id)
+        updates.append("updated_at = CURRENT_TIMESTAMP")
+        query = f"UPDATE requirements SET {', '.join(updates)} WHERE requirement_id = ?"
+        self.cursor.execute(query, values)
+        self.conn.commit()
+        self.close()
+        return True
+    
+    def delete_requirement(self, requirement_id):
+        """Delete requirement"""
+        self.connect()
+        self.cursor.execute("DELETE FROM requirements WHERE requirement_id = ?",
+                          (requirement_id,))
+        self.conn.commit()
+        self.close()
+        return True
+    
+    def create_application_requirement(self, application_id, requirement_id, 
+                                     submitted=False, document_id=None, notes=None):
+        """Create application requirement record"""
+        self.connect()
+        self.cursor.execute("""
+            INSERT INTO application_requirements (application_id, requirement_id, 
+                                                submitted, document_id, notes)
+            VALUES (?, ?, ?, ?, ?)
+        """, (application_id, requirement_id, submitted, document_id, notes))
+        app_req_id = self.cursor.lastrowid
+        self.conn.commit()
+        self.close()
+        return app_req_id
+    
+    def get_application_requirements(self, application_id=None, requirement_id=None, 
+                                    submitted=None):
+        """Retrieve application requirement(s) with joins"""
+        try:
+            self.connect()
+            base_query = """
+                SELECT ar.*, r.name as requirement_name, r.description as requirement_description,
+                       r.required, d.file_name, d.status as document_status
+                FROM application_requirements ar
+                LEFT JOIN requirements r ON ar.requirement_id = r.requirement_id
+                LEFT JOIN documents d ON ar.document_id = d.document_id
+                WHERE 1=1
+            """
+            
+            conditions = []
+            params = []
+            
+            if application_id:
+                conditions.append("ar.application_id = ?")
+                params.append(application_id)
+            if requirement_id:
+                conditions.append("ar.requirement_id = ?")
+                params.append(requirement_id)
+            if submitted is not None:
+                conditions.append("ar.submitted = ?")
+                params.append(submitted)
+            
+            if conditions:
+                query = base_query + " AND " + " AND ".join(conditions)
+            else:
+                query = base_query
+            
+            self.cursor.execute(query, params)
+            rows = self.cursor.fetchall()
+            return [dict(row) for row in rows]
+        finally:
+            self.close()
+    
+    def update_application_requirement(self, app_requirement_id, **kwargs):
+        """Update application requirement"""
+        allowed_fields = ['submitted', 'document_id', 'notes']
+        updates = []
+        values = []
+        
+        for field, value in kwargs.items():
+            if field in allowed_fields:
+                updates.append(f"{field} = ?")
+                values.append(value)
+        
+        if not updates:
+            return False
+        
+        self.connect()
+        values.append(app_requirement_id)
+        updates.append("updated_at = CURRENT_TIMESTAMP")
+        query = f"UPDATE application_requirements SET {', '.join(updates)} WHERE app_requirement_id = ?"
+        self.cursor.execute(query, values)
+        self.conn.commit()
+        self.close()
+        return True
+    
+    def delete_application_requirement(self, app_requirement_id):
+        """Delete application requirement"""
+        self.connect()
+        self.cursor.execute("DELETE FROM application_requirements WHERE app_requirement_id = ?",
+                          (app_requirement_id,))
+        self.conn.commit()
+        self.close()
+        return True
+    
     # ========== HELPER METHODS FOR JSON SYNC ==========
     
     def fetch_all_for_json(self):
@@ -417,7 +568,9 @@ class DatabaseManager:
             'users': [dict(row) for row in self.cursor.execute("SELECT * FROM users").fetchall()],
             'scholarships': [dict(row) for row in self.cursor.execute("SELECT * FROM scholarships").fetchall()],
             'applications': [dict(row) for row in self.cursor.execute("SELECT * FROM applications").fetchall()],
-            'documents': [dict(row) for row in self.cursor.execute("SELECT * FROM documents").fetchall()]
+            'documents': [dict(row) for row in self.cursor.execute("SELECT * FROM documents").fetchall()],
+            'requirements': [dict(row) for row in self.cursor.execute("SELECT * FROM requirements").fetchall()],
+            'application_requirements': [dict(row) for row in self.cursor.execute("SELECT * FROM application_requirements").fetchall()]
         }
         self.close()
         return data

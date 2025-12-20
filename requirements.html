@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Requirements - ScholarshipMS</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<aside class="sidebar">
+  <h2>ScholarshipMS</h2>
+  <a class="nav-link" href="index.html">Dashboard</a>
+  <a class="nav-link" href="scholarships.html">Scholarships</a>
+  <a class="nav-link" href="applications.html">Applications</a>
+  <a class="nav-link" href="applicants.html">Applicants</a>
+  <a class="nav-link" href="requirements.html">Requirements</a>
+  <a class="nav-link" href="reports.html">Reports</a>
+  <hr style="border-color: rgba(255,255,255,0.06); margin:12px 0" />
+  <a class="nav-link" href="javascript:logout()">Sign Out</a>
+</aside>
+
+<header class="header">Requirements Management</header>
+
+<main class="content">
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+    <h3>Requirements List</h3>
+    <button class="btn-primary" onclick="showRequirementModal()">+ Add Requirement</button>
+  </div>
+
+  <!-- Scholarship Filter -->
+  <div style="margin-bottom:16px;">
+    <label for="scholarship-filter">Filter by Scholarship:</label>
+    <select id="scholarship-filter" onchange="loadRequirements()">
+      <option value="">All Scholarships</option>
+    </select>
+  </div>
+
+  <div class="table-wrap">
+    <table id="requirementsTable">
+      <thead>
+        <tr><th>Scholarship</th><th>Requirement Name</th><th>Description</th><th>Required</th><th>Actions</th></tr>
+      </thead>
+      <tbody>
+        <!-- Data will be loaded dynamically -->
+      </tbody>
+    </table>
+  </div>
+</main>
+
+<!-- Requirement Modal -->
+<div id="requirementModal" class="modal" style="display:none;">
+  <div class="modal-content">
+    <span class="close" onclick="closeRequirementModal()">&times;</span>
+    <h3 id="modalTitle">Add Requirement</h3>
+    <form id="requirementForm">
+      <input type="hidden" id="requirementId">
+      
+      <label for="scholarshipSelect">Scholarship:</label>
+      <select id="scholarshipSelect" required>
+        <option value="">Select Scholarship</option>
+      </select>
+      
+      <label for="requirementName">Requirement Name:</label>
+      <input type="text" id="requirementName" required>
+      
+      <label for="requirementDescription">Description:</label>
+      <textarea id="requirementDescription" rows="3"></textarea>
+      
+      <label for="requirementRequired">
+        <input type="checkbox" id="requirementRequired" checked>
+        Required
+      </label>
+      
+      <div class="form-actions">
+        <button type="button" onclick="closeRequirementModal()">Cancel</button>
+        <button type="submit" class="btn-primary">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script src="js/database.js"></script>
+<script src="js/api.js"></script>
+<script src="script.js"></script>
+<script src="js/admin.js"></script>
+<script>
+// Load scholarships for dropdowns
+async function loadScholarships() {
+  const scholarships = await window.api.getScholarships();
+  const selects = ['scholarship-filter', 'scholarshipSelect'];
+  
+  selects.forEach(selectId => {
+    const select = document.getElementById(selectId);
+    select.innerHTML = '<option value="">Select Scholarship</option>';
+    scholarships.forEach(sch => {
+      const option = document.createElement('option');
+      option.value = sch.scholarship_id;
+      option.textContent = sch.name;
+      select.appendChild(option);
+    });
+  });
+}
+
+// Load requirements
+async function loadRequirements() {
+  const scholarshipId = document.getElementById('scholarship-filter').value;
+  const requirements = await window.api.getRequirements(scholarshipId ? parseInt(scholarshipId) : null);
+  
+  const tbody = document.querySelector('#requirementsTable tbody');
+  tbody.innerHTML = '';
+  
+  for (const req of requirements) {
+    const scholarship = await window.api.getScholarship(req.scholarship_id);
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${scholarship ? scholarship.name : 'N/A'}</td>
+      <td>${req.name}</td>
+      <td>${req.description || 'N/A'}</td>
+      <td>${req.required ? 'Yes' : 'No'}</td>
+      <td>
+        <button class="btn-small" onclick="editRequirement(${req.requirement_id})">Edit</button>
+        <button class="btn-small btn-danger" onclick="deleteRequirement(${req.requirement_id})">Delete</button>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  }
+}
+
+// Show requirement modal
+function showRequirementModal(requirementId = null) {
+  const modal = document.getElementById('requirementModal');
+  const title = document.getElementById('modalTitle');
+  const form = document.getElementById('requirementForm');
+  
+  if (requirementId) {
+    title.textContent = 'Edit Requirement';
+    // Load requirement data
+    window.api.getRequirement(requirementId).then(req => {
+      document.getElementById('requirementId').value = req.requirement_id;
+      document.getElementById('scholarshipSelect').value = req.scholarship_id;
+      document.getElementById('requirementName').value = req.name;
+      document.getElementById('requirementDescription').value = req.description || '';
+      document.getElementById('requirementRequired').checked = req.required;
+    });
+  } else {
+    title.textContent = 'Add Requirement';
+    form.reset();
+  }
+  
+  modal.style.display = 'block';
+}
+
+// Close requirement modal
+function closeRequirementModal() {
+  document.getElementById('requirementModal').style.display = 'none';
+}
+
+// Edit requirement
+async function editRequirement(requirementId) {
+  showRequirementModal(requirementId);
+}
+
+// Delete requirement
+async function deleteRequirement(requirementId) {
+  if (confirm('Are you sure you want to delete this requirement? This will also delete all related application requirements.')) {
+    try {
+      await window.api.deleteRequirement(requirementId);
+      alert('Requirement deleted successfully');
+      loadRequirements();
+    } catch (error) {
+      alert('Failed to delete requirement: ' + error.message);
+    }
+  }
+}
+
+// Handle form submission
+document.getElementById('requirementForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  
+  const requirementId = document.getElementById('requirementId').value;
+  const data = {
+    scholarship_id: parseInt(document.getElementById('scholarshipSelect').value),
+    name: document.getElementById('requirementName').value,
+    description: document.getElementById('requirementDescription').value,
+    required: document.getElementById('requirementRequired').checked
+  };
+  
+  try {
+    if (requirementId) {
+      await window.api.updateRequirement(parseInt(requirementId), data);
+      alert('Requirement updated successfully');
+    } else {
+      await window.api.createRequirement(data);
+      alert('Requirement created successfully');
+    }
+    closeRequirementModal();
+    loadRequirements();
+  } catch (error) {
+    alert('Failed to save requirement: ' + error.message);
+  }
+});
+
+// Initialize page
+document.addEventListener('DOMContentLoaded', async () => {
+  await loadScholarships();
+  await loadRequirements();
+});
+</script>
+
+<style>
+.modal {
+  position: fixed;
+  z-index: 1000;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  background-color: rgba(0,0,0,0.5);
+}
+
+.modal-content {
+  background-color: #1a1a1a;
+  margin: 5% auto;
+  padding: 20px;
+  border: 1px solid #333;
+  width: 80%;
+  max-width: 500px;
+  border-radius: 5px;
+}
+
+.close {
+  color: #aaa;
+  float: right;
+  font-size: 28px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.close:hover {
+  color: #fff;
+}
+
+.form-actions {
+  margin-top: 20px;
+  text-align: right;
+}
+
+.btn-small {
+  padding: 5px 10px;
+  margin-right: 5px;
+  background: #333;
+  color: #fff;
+  border: none;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.btn-small:hover {
+  background: #555;
+}
+
+.btn-danger {
+  background: #8b0000;
+}
+
+.btn-danger:hover {
+  background: #a00000;
+}
+
+label {
+  display: block;
+  margin-top: 10px;
+  color: #ccc;
+}
+
+input[type="text"], textarea, select {
+  width: 100%;
+  padding: 8px;
+  margin-top: 5px;
+  background: #2a2a2a;
+  border: 1px solid #444;
+  color: #fff;
+  border-radius: 3px;
+}
+
+input[type="checkbox"] {
+  margin-right: 8px;
+}
+</style>
+</body>
+</html>

@@ -8,7 +8,11 @@
   // Wait for API to initialize
   await window.api.init();
 
-  // --- Utility functions ---
+  // Global variables for requirements modal
+let currentScholarship = null;
+let currentRequirements = [];
+
+// --- Utility functions ---
   function $(id){ return document.getElementById(id); }
   function showError(elId, msg){ const el = $(elId); if(el) el.textContent = msg || ''; }
 
@@ -135,18 +139,8 @@
           const scholarship = scholarships.find(x=>x.scholarship_id===scholarshipId);
           if(!scholarship) return;
 
-          try {
-            await window.api.createApplication({
-              student_id: session.user_id,
-              scholarship_id: scholarshipId,
-              program: user.program || 'General'
-            });
-            alert('Application submitted!');
-            // Reload page to update counts
-            window.location.reload();
-          } catch (error) {
-            alert(error.error || 'Failed to submit application');
-          }
+          // Show requirements modal
+          await showRequirementsModal(scholarship);
         }
       });
     }
@@ -254,6 +248,92 @@
       }
     });
     await renderDocs();
+  }
+
+  // --- Requirements Modal Functions ---
+  async function showRequirementsModal(scholarship) {
+    currentScholarship = scholarship;
+    
+    // Get requirements for this scholarship
+    const requirements = await window.api.getRequirements(scholarship.scholarship_id);
+    currentRequirements = requirements;
+    
+    const modal = $('requirementsModal');
+    const requirementsList = $('requirementsList');
+    
+    // Build requirements list with checkboxes
+    requirementsList.innerHTML = '';
+    if (requirements.length === 0) {
+      requirementsList.innerHTML = '<p>No specific requirements for this scholarship.</p>';
+    } else {
+      requirements.forEach(req => {
+        const div = document.createElement('div');
+        div.className = 'requirement-item';
+        div.innerHTML = `
+          <label>
+            <input type="checkbox" id="req_${req.requirement_id}" ${!req.required ? '' : 'required'}>
+            <strong>${req.name}</strong>
+            ${req.required ? '<span class="required">*</span>' : ''}
+            <br><small>${req.description || 'No description'}</small>
+          </label>
+        `;
+        requirementsList.appendChild(div);
+      });
+    }
+    
+    modal.style.display = 'block';
+  }
+
+  function closeRequirementsModal() {
+    $('requirementsModal').style.display = 'none';
+    currentScholarship = null;
+    currentRequirements = [];
+  }
+
+  async function submitApplication() {
+    const session = window.api.getCurrentUser();
+    if (!session) {
+      alert('Please login first');
+      return;
+    }
+
+    // Check if all required requirements are checked
+    const requiredRequirements = currentRequirements.filter(req => req.required);
+    for (const req of requiredRequirements) {
+      const checkbox = $(`req_${req.requirement_id}`);
+      if (checkbox && !checkbox.checked) {
+        alert(`Please check all required requirements: ${req.name}`);
+        return;
+      }
+    }
+
+    try {
+      // Create application
+      const applicationId = await window.api.createApplication({
+        student_id: session.user_id,
+        scholarship_id: currentScholarship.scholarship_id,
+        program: 'General' // You might want to get this from user profile
+      });
+
+      // Create application requirement records
+      for (const req of currentRequirements) {
+        const checkbox = $(`req_${req.requirement_id}`);
+        const submitted = checkbox ? checkbox.checked : false;
+        
+        await window.api.createApplicationRequirement({
+          application_id: applicationId,
+          requirement_id: req.requirement_id,
+          submitted: submitted
+        });
+      }
+
+      alert('Application submitted successfully!');
+      closeRequirementsModal();
+      // Reload page to update counts
+      window.location.reload();
+    } catch (error) {
+      alert(error.error || 'Failed to submit application');
+    }
   }
 
 })();

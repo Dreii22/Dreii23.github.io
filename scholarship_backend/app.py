@@ -312,6 +312,113 @@ def delete_document(document_id):
     return jsonify({'error': 'Delete failed'}), 400
 
 
+# ========== REQUIREMENT ENDPOINTS ==========
+
+@app.route('/api/requirements', methods=['POST'])
+def create_requirement():
+    """Create new requirement for a scholarship"""
+    data = request.json
+    requirement_id = db.create_requirement(
+        scholarship_id=data['scholarship_id'],
+        name=data['name'],
+        description=data.get('description'),
+        required=data.get('required', True)
+    )
+    json_sync.sync_to_encrypted_json()
+    return jsonify({'requirement_id': requirement_id, 'message': 'Requirement created'}), 201
+
+
+@app.route('/api/requirements', methods=['GET'])
+def list_requirements():
+    """List requirements with optional scholarship filter"""
+    scholarship_id = request.args.get('scholarship_id', type=int)
+    requirements = db.get_requirement(scholarship_id=scholarship_id) if scholarship_id else db.get_requirement()
+    return jsonify(requirements), 200
+
+
+@app.route('/api/requirements/<int:requirement_id>', methods=['GET'])
+def get_requirement(requirement_id):
+    """Get requirement by ID"""
+    requirement = db.get_requirement(requirement_id=requirement_id)
+    if requirement:
+        return jsonify(requirement), 200
+    return jsonify({'error': 'Requirement not found'}), 404
+
+
+@app.route('/api/requirements/<int:requirement_id>', methods=['PUT'])
+def update_requirement(requirement_id):
+    """Update requirement"""
+    data = request.json
+    if db.update_requirement(requirement_id, **data):
+        json_sync.sync_to_encrypted_json()
+        return jsonify({'message': 'Requirement updated'}), 200
+    return jsonify({'error': 'Update failed'}), 400
+
+
+@app.route('/api/requirements/<int:requirement_id>', methods=['DELETE'])
+def delete_requirement(requirement_id):
+    """Delete requirement"""
+    if db.delete_requirement(requirement_id):
+        json_sync.sync_to_encrypted_json()
+        return jsonify({'message': 'Requirement deleted'}), 200
+    return jsonify({'error': 'Delete failed'}), 400
+
+
+# ========== APPLICATION REQUIREMENT ENDPOINTS ==========
+
+@app.route('/api/application-requirements', methods=['POST'])
+def create_application_requirement():
+    """Create application requirement record"""
+    data = request.json
+    app_req_id = db.create_application_requirement(
+        application_id=data['application_id'],
+        requirement_id=data['requirement_id'],
+        submitted=data.get('submitted', False),
+        document_id=data.get('document_id'),
+        notes=data.get('notes')
+    )
+    json_sync.sync_to_encrypted_json()
+    return jsonify({'app_requirement_id': app_req_id, 'message': 'Application requirement created'}), 201
+
+
+@app.route('/api/application-requirements', methods=['GET'])
+def list_application_requirements():
+    """List application requirements with filters"""
+    application_id = request.args.get('application_id', type=int)
+    requirement_id = request.args.get('requirement_id', type=int)
+    submitted = request.args.get('submitted')
+    
+    # Convert string to boolean if provided
+    if submitted is not None:
+        submitted = submitted.lower() == 'true'
+    
+    app_requirements = db.get_application_requirements(
+        application_id=application_id,
+        requirement_id=requirement_id,
+        submitted=submitted
+    )
+    return jsonify(app_requirements), 200
+
+
+@app.route('/api/application-requirements/<int:app_requirement_id>', methods=['PUT'])
+def update_application_requirement(app_requirement_id):
+    """Update application requirement"""
+    data = request.json
+    if db.update_application_requirement(app_requirement_id, **data):
+        json_sync.sync_to_encrypted_json()
+        return jsonify({'message': 'Application requirement updated'}), 200
+    return jsonify({'error': 'Update failed'}), 400
+
+
+@app.route('/api/application-requirements/<int:app_requirement_id>', methods=['DELETE'])
+def delete_application_requirement(app_requirement_id):
+    """Delete application requirement"""
+    if db.delete_application_requirement(app_requirement_id):
+        json_sync.sync_to_encrypted_json()
+        return jsonify({'message': 'Application requirement deleted'}), 200
+    return jsonify({'error': 'Delete failed'}), 400
+
+
 # ========== UTILITY ENDPOINTS ==========
 
 @app.route('/api/sync', methods=['POST'])

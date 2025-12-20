@@ -45,10 +45,99 @@
       <h2>Recent Scholarships</h2>
       <div id="scholarship-list" class="list"></div>
     </section>
+
+    <!-- Requirements Modal -->
+    <div id="requirementsModal" class="modal" style="display:none;">
+      <div class="modal-content">
+        <span class="close" onclick="closeRequirementsModal()">&times;</span>
+        <h3>Application Requirements</h3>
+        <div id="requirementsList"></div>
+        <div class="form-actions">
+          <button type="button" onclick="closeRequirementsModal()">Cancel</button>
+          <button type="button" class="btn-primary" onclick="submitApplication()">Submit Application</button>
+        </div>
+      </div>
+    </div>
   </main>
 
   <script src="js/database.js"></script>
   <script src="js/api.js"></script>
   <script src="js/student.js"></script>
+  <style>
+    .modal {
+      position: fixed;
+      z-index: 1000;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 100%;
+      background-color: rgba(0,0,0,0.5);
+    }
+
+    .modal-content {
+      background-color: white;
+      margin: 5% auto;
+      padding: 20px;
+      border: 1px solid #ddd;
+      width: 80%;
+      max-width: 600px;
+      border-radius: 8px;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+    }
+
+    .close {
+      color: #aaa;
+      float: right;
+      font-size: 28px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .close:hover {
+      color: #000;
+    }
+
+    .requirement-item {
+      margin: 15px 0;
+      padding: 10px;
+      border: 1px solid #eee;
+      border-radius: 4px;
+      background-color: #f9f9f9;
+    }
+
+    .requirement-item label {
+      cursor: pointer;
+      display: block;
+    }
+
+    .requirement-item input[type="checkbox"] {
+      margin-right: 10px;
+      transform: scale(1.2);
+    }
+
+    .required {
+      color: #8b0000;
+      font-weight: bold;
+    }
+
+    .form-actions {
+      margin-top: 20px;
+      text-align: right;
+    }
+
+    .btn-primary {
+      background-color: #8b0000;
+      color: white;
+      padding: 10px 20px;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      margin-left: 10px;
+    }
+
+    .btn-primary:hover {
+      background-color: #a00000;
+    }
+  </style>
 </body>
 </html>
