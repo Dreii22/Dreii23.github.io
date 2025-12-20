@@ -5,7 +5,7 @@
 class DatabaseManager {
     constructor() {
         this.dbName = 'ScholarshipDB';
-        this.version = 1;
+        this.version = 2; // Incremented to force schema update
         this.db = null;
     }
 
@@ -16,6 +16,8 @@ class DatabaseManager {
             request.onerror = () => reject(request.error);
             request.onsuccess = async () => {
                 this.db = request.result;
+                console.log('Database opened successfully, version:', this.db.version);
+                console.log('Available object stores:', Array.from(this.db.objectStoreNames));
                 // Wait a bit to ensure database is fully ready
                 await new Promise(resolve => setTimeout(resolve, 50));
                 // Initialize sample data if needed (only on first load)
@@ -28,10 +30,12 @@ class DatabaseManager {
             };
 
             request.onupgradeneeded = (event) => {
+                console.log('Database upgrade needed, current version:', event.oldVersion, 'new version:', event.newVersion);
                 const db = event.target.result;
 
                 // Users table
                 if (!db.objectStoreNames.contains('users')) {
+                    console.log('Creating users object store');
                     const userStore = db.createObjectStore('users', { keyPath: 'user_id', autoIncrement: true });
                     userStore.createIndex('username', 'username', { unique: true });
                     userStore.createIndex('role', 'role');
@@ -39,12 +43,14 @@ class DatabaseManager {
 
                 // Scholarships table
                 if (!db.objectStoreNames.contains('scholarships')) {
+                    console.log('Creating scholarships object store');
                     const scholarshipStore = db.createObjectStore('scholarships', { keyPath: 'scholarship_id', autoIncrement: true });
                     scholarshipStore.createIndex('status', 'status');
                 }
 
                 // Applications table
                 if (!db.objectStoreNames.contains('applications')) {
+                    console.log('Creating applications object store');
                     const appStore = db.createObjectStore('applications', { keyPath: 'application_id', autoIncrement: true });
                     appStore.createIndex('student_id', 'student_id');
                     appStore.createIndex('scholarship_id', 'scholarship_id');
@@ -53,6 +59,7 @@ class DatabaseManager {
 
                 // Documents table
                 if (!db.objectStoreNames.contains('documents')) {
+                    console.log('Creating documents object store');
                     const docStore = db.createObjectStore('documents', { keyPath: 'document_id', autoIncrement: true });
                     docStore.createIndex('student_id', 'student_id');
                     docStore.createIndex('status', 'status');
@@ -60,16 +67,20 @@ class DatabaseManager {
 
                 // Requirements table
                 if (!db.objectStoreNames.contains('requirements')) {
+                    console.log('Creating requirements object store');
                     const reqStore = db.createObjectStore('requirements', { keyPath: 'requirement_id', autoIncrement: true });
                     reqStore.createIndex('scholarship_id', 'scholarship_id');
                 }
 
                 // Application Requirements table
                 if (!db.objectStoreNames.contains('application_requirements')) {
+                    console.log('Creating application_requirements object store');
                     const appReqStore = db.createObjectStore('application_requirements', { keyPath: 'app_requirement_id', autoIncrement: true });
                     appReqStore.createIndex('application_id', 'application_id');
                     appReqStore.createIndex('requirement_id', 'requirement_id');
                 }
+
+                console.log('Database object stores:', Array.from(db.objectStoreNames));
             };
         });
     }
