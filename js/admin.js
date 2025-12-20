@@ -206,7 +206,7 @@ function filterApplications() {
     tbody.innerHTML = '';
 
     if (filtered.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;">No applications found.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;">No applications found.</td></tr>';
         return;
     }
 
@@ -217,6 +217,9 @@ function filterApplications() {
             <td>${app.date_applied}</td>
             <td>${app.program}</td>
             <td>${app.status}</td>
+            <td>
+                <button onclick="viewDocuments(${app.application_id}, ${app.student_id})" class="btn-small">View Docs</button>
+            </td>
             <td>
                 <button onclick="viewApplication(${app.application_id})">View</button>
                 ${app.status === 'pending' ? `
@@ -263,6 +266,98 @@ async function updateApplicationStatus(id, status) {
         await loadDashboard();
     } catch (error) {
         alert('Error updating application');
+    }
+}
+
+// ========== DOCUMENTS VIEWING ==========
+async function viewDocuments(applicationId, studentId) {
+    try {
+        // Get documents for this student
+        const documents = await window.api.getDocuments(studentId);
+        
+        // Get application requirements for this application
+        const appRequirements = await window.api.getApplicationRequirements(applicationId);
+        
+        const modal = document.getElementById('documentsModal');
+        const documentsList = document.getElementById('documentsList');
+        
+        // Store IDs for later use
+        modal.dataset.applicationId = applicationId;
+        modal.dataset.studentId = studentId;
+        
+        // Build documents list
+        documentsList.innerHTML = '';
+        
+        if (documents.length === 0) {
+            documentsList.innerHTML = '<p>No documents submitted by this student.</p>';
+        } else {
+            documents.forEach(doc => {
+                const div = document.createElement('div');
+                div.className = 'document-item';
+                div.innerHTML = `
+                    <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px; border: 1px solid #ddd; margin: 5px 0; border-radius: 4px;">
+                        <div>
+                            <strong>${doc.document_type}</strong><br>
+                            <small>File: ${doc.file_name}</small><br>
+                            <small>Status: ${doc.status}</small>
+                        </div>
+                        <div>
+                            <button onclick="updateDocumentStatus(${doc.document_id}, 'approved')" class="btn-small" style="background: #4caf50;">Approve</button>
+                            <button onclick="updateDocumentStatus(${doc.document_id}, 'rejected')" class="btn-small" style="background: #c62828;">Reject</button>
+                        </div>
+                    </div>
+                `;
+                documentsList.appendChild(div);
+            });
+        }
+        
+        // Show requirements status
+        if (appRequirements.length > 0) {
+            const reqDiv = document.createElement('div');
+            reqDiv.innerHTML = '<h4>Requirements Status:</h4>';
+            appRequirements.forEach(req => {
+                const reqItem = document.createElement('div');
+                reqItem.innerHTML = `
+                    <div style="padding: 8px; margin: 3px 0; background: #f5f5f5; border-radius: 3px;">
+                        <strong>${req.requirement_name}</strong>: 
+                        <span style="color: ${req.submitted ? '#4caf50' : '#c62828'};">
+                            ${req.submitted ? 'Submitted' : 'Not Submitted'}
+                        </span>
+                        ${req.notes ? `<br><small>Notes: ${req.notes}</small>` : ''}
+                    </div>
+                `;
+                reqDiv.appendChild(reqItem);
+            });
+            documentsList.appendChild(reqDiv);
+        }
+        
+        modal.style.display = 'block';
+    } catch (error) {
+        alert('Error loading documents');
+    }
+}
+
+function closeDocumentsModal() {
+    document.getElementById('documentsModal').style.display = 'none';
+}
+
+async function updateDocumentStatus(documentId, status) {
+    try {
+        await window.api.updateDocument(documentId, { status });
+        alert(`Document ${status}!`);
+        // Refresh the documents modal
+        const modal = document.getElementById('documentsModal');
+        if (modal.style.display === 'block') {
+            // Get the application and student IDs from the current context
+            // This is a simplified approach - in production you'd want to store these properly
+            const applicationId = modal.dataset.applicationId;
+            const studentId = modal.dataset.studentId;
+            if (applicationId && studentId) {
+                viewDocuments(parseInt(applicationId), parseInt(studentId));
+            }
+        }
+    } catch (error) {
+        alert('Error updating document status');
     }
 }
 
@@ -520,6 +615,9 @@ window.editScholarship = editScholarship;
 window.deleteScholarship = deleteScholarship;
 window.viewApplication = viewApplication;
 window.updateApplicationStatus = updateApplicationStatus;
+window.viewDocuments = viewDocuments;
+window.closeDocumentsModal = closeDocumentsModal;
+window.updateDocumentStatus = updateDocumentStatus;
 window.showApplicantModal = showApplicantModal;
 window.editApplicant = editApplicant;
 window.deleteApplicant = deleteApplicant;
