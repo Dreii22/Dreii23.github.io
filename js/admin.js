@@ -170,21 +170,21 @@ async function deleteScholarship(id) {
 let allApplications = [];
 
 async function loadApplications() {
-    const tbody = document.getElementById('appsTable')?.querySelector('tbody');
-    if (!tbody) return;
+    const container = document.getElementById('applications-container');
+    if (!container) return;
 
     try {
         allApplications = await window.api.getApplications();
         filterApplications();
     } catch (error) {
         console.error('Error loading applications:', error);
-        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;">Error loading applications.</td></tr>';
+        container.innerHTML = '<div class="application-card"><p>Error loading applications.</p></div>';
     }
 }
 
 function filterApplications() {
-    const tbody = document.getElementById('appsTable')?.querySelector('tbody');
-    if (!tbody) return;
+    const container = document.getElementById('applications-container');
+    if (!container) return;
 
     const statusFilter = document.getElementById('statusFilter')?.value || '';
     const searchQuery = document.getElementById('appSearch')?.value.toLowerCase() || '';
@@ -203,32 +203,37 @@ function filterApplications() {
         );
     }
 
-    tbody.innerHTML = '';
+    container.innerHTML = '';
 
     if (filtered.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;">No applications found.</td></tr>';
+        container.innerHTML = '<div class="application-card"><p>No applications found.</p></div>';
         return;
     }
 
     filtered.forEach(app => {
-        const tr = document.createElement('tr');
-        tr.innerHTML = `
-            <td>${app.student_name || 'N/A'}</td>
-            <td>${app.date_applied}</td>
-            <td>${app.program}</td>
-            <td>${app.status}</td>
-            <td>
-                <button onclick="viewDocuments(${app.application_id}, ${app.student_id})" class="btn-small">View Docs</button>
-            </td>
-            <td>
-                <button onclick="viewApplication(${app.application_id})">View</button>
+        const card = document.createElement('div');
+        card.className = 'application-card';
+        card.innerHTML = `
+            <div class="application-header">
+                <h3 class="application-title">${app.student_name || 'N/A'}</h3>
+                <div class="application-meta">
+                    <div><strong>Application ID:</strong> ${app.application_id}</div>
+                    <div><strong>Scholarship:</strong> ${app.scholarship_name || 'N/A'}</div>
+                    <div><strong>Program:</strong> ${app.program}</div>
+                    <div><strong>Date Applied:</strong> ${app.date_applied}</div>
+                </div>
+                <div class="application-status status-${app.status}">${app.status}</div>
+            </div>
+            <div class="application-actions">
+                <button onclick="viewDocuments(${app.application_id}, ${app.student_id})" class="btn-card btn-primary">View Documents</button>
+                <button onclick="viewApplication(${app.application_id})" class="btn-card btn-secondary">View Details</button>
                 ${app.status === 'pending' ? `
-                    <button onclick="updateApplicationStatus(${app.application_id}, 'approved')" style="margin-left:5px; background:#4caf50; color:white;">Approve</button>
-                    <button onclick="updateApplicationStatus(${app.application_id}, 'rejected')" style="margin-left:5px; background:#c62828; color:white;">Reject</button>
+                    <button onclick="updateApplicationStatus(${app.application_id}, 'approved')" class="btn-card btn-success">Approve</button>
+                    <button onclick="updateApplicationStatus(${app.application_id}, 'rejected')" class="btn-card btn-danger">Reject</button>
                 ` : ''}
-            </td>
+            </div>
         `;
-        tbody.appendChild(tr);
+        container.appendChild(card);
     });
 }
 
