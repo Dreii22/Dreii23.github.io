@@ -571,27 +571,40 @@ class DatabaseManager {
     }
 
     async getDocument(documentId = null, studentId = null, status = null) {
+        console.log('DB: getDocument called with documentId:', documentId, 'studentId:', studentId, 'status:', status);
         const tx = this.db.transaction('documents', 'readonly');
         const store = tx.objectStore('documents');
 
         return new Promise((resolve, reject) => {
             if (documentId) {
                 const request = store.get(documentId);
-                request.onsuccess = () => resolve(request.result || null);
+                request.onsuccess = () => {
+                    console.log('DB: Got document by ID:', request.result);
+                    resolve(request.result || null);
+                };
                 request.onerror = () => reject(request.error);
             } else if (studentId) {
                 const index = store.index('student_id');
                 const request = index.getAll(studentId);
-                request.onsuccess = () => resolve(request.result || []);
+                request.onsuccess = () => {
+                    console.log('DB: Got documents by student ID:', request.result);
+                    resolve(request.result || []);
+                };
                 request.onerror = () => reject(request.error);
             } else if (status) {
                 const index = store.index('status');
                 const request = index.getAll(status);
-                request.onsuccess = () => resolve(request.result || []);
+                request.onsuccess = () => {
+                    console.log('DB: Got documents by status:', request.result);
+                    resolve(request.result || []);
+                };
                 request.onerror = () => reject(request.error);
             } else {
                 const request = store.getAll();
-                request.onsuccess = () => resolve(request.result || []);
+                request.onsuccess = () => {
+                    console.log('DB: Got all documents:', request.result);
+                    resolve(request.result || []);
+                };
                 request.onerror = () => reject(request.error);
             }
         });

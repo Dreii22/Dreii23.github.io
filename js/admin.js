@@ -272,11 +272,15 @@ async function updateApplicationStatus(id, status) {
 // ========== DOCUMENTS VIEWING ==========
 async function viewDocuments(applicationId, studentId) {
     try {
+        console.log('Viewing documents for application:', applicationId, 'student:', studentId);
+        
         // Get documents for this student
         const documents = await window.api.getDocuments(studentId);
+        console.log('Retrieved documents:', documents);
         
         // Get application requirements for this application
         const appRequirements = await window.api.getApplicationRequirements(applicationId);
+        console.log('Application requirements:', appRequirements);
         
         const modal = document.getElementById('documentsModal');
         const documentsList = document.getElementById('documentsList');
@@ -333,7 +337,8 @@ async function viewDocuments(applicationId, studentId) {
         
         modal.style.display = 'block';
     } catch (error) {
-        alert('Error loading documents');
+        console.error('Error in viewDocuments:', error);
+        alert('Error loading documents: ' + error.message);
     }
 }
 

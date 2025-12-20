@@ -139,7 +139,10 @@ class API {
     }
 
     async getDocuments(studentId = null, status = null) {
-        return await this.db.getDocument(null, studentId, status);
+        console.log('API: Getting documents for student:', studentId, 'status:', status);
+        const result = await this.db.getDocument(null, studentId, status);
+        console.log('API: Retrieved documents from DB:', result);
+        return result;
     }
 
     async getDocument(documentId) {
