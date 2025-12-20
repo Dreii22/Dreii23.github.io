@@ -156,6 +156,50 @@ class API {
         return { message: 'Document deleted' };
     }
 
+    // ========== REQUIREMENTS ==========
+    async createRequirement(data) {
+        const requirementId = await this.db.createRequirement(data);
+        return { requirement_id: requirementId, message: 'Requirement created' };
+    }
+
+    async getRequirements(scholarshipId = null) {
+        return await this.db.getRequirement(null, scholarshipId);
+    }
+
+    async getRequirement(requirementId) {
+        return await this.db.getRequirement(requirementId);
+    }
+
+    async updateRequirement(requirementId, updates) {
+        await this.db.updateRequirement(requirementId, updates);
+        return { message: 'Requirement updated' };
+    }
+
+    async deleteRequirement(requirementId) {
+        await this.db.deleteRequirement(requirementId);
+        return { message: 'Requirement deleted' };
+    }
+
+    // ========== APPLICATION REQUIREMENTS ==========
+    async createApplicationRequirement(data) {
+        const appReqId = await this.db.createApplicationRequirement(data);
+        return { app_requirement_id: appReqId, message: 'Application requirement created' };
+    }
+
+    async getApplicationRequirements(applicationId = null, requirementId = null, submitted = null) {
+        return await this.db.getApplicationRequirement(applicationId, requirementId, submitted);
+    }
+
+    async updateApplicationRequirement(appReqId, updates) {
+        await this.db.updateApplicationRequirement(appReqId, updates);
+        return { message: 'Application requirement updated' };
+    }
+
+    async deleteApplicationRequirement(appReqId) {
+        await this.db.deleteApplicationRequirement(appReqId);
+        return { message: 'Application requirement deleted' };
+    }
+
     // ========== UTILITY ==========
     async exportData() {
         return await this.db.exportData();

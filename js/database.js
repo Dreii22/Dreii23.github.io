@@ -57,6 +57,19 @@ class DatabaseManager {
                     docStore.createIndex('student_id', 'student_id');
                     docStore.createIndex('status', 'status');
                 }
+
+                // Requirements table
+                if (!db.objectStoreNames.contains('requirements')) {
+                    const reqStore = db.createObjectStore('requirements', { keyPath: 'requirement_id', autoIncrement: true });
+                    reqStore.createIndex('scholarship_id', 'scholarship_id');
+                }
+
+                // Application Requirements table
+                if (!db.objectStoreNames.contains('application_requirements')) {
+                    const appReqStore = db.createObjectStore('application_requirements', { keyPath: 'app_requirement_id', autoIncrement: true });
+                    appReqStore.createIndex('application_id', 'application_id');
+                    appReqStore.createIndex('requirement_id', 'requirement_id');
+                }
             };
         });
     }
@@ -618,18 +631,221 @@ class DatabaseManager {
         });
     }
 
+    // ========== REQUIREMENT CRUD ==========
+    async createRequirement(data) {
+        const tx = this.db.transaction('requirements', 'readwrite');
+        const store = tx.objectStore('requirements');
+
+        const requirement = {
+            scholarship_id: data.scholarship_id,
+            name: data.name,
+            description: data.description || null,
+            required: data.required !== false,
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString()
+        };
+
+        return new Promise((resolve, reject) => {
+            const request = store.add(requirement);
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+        });
+    }
+
+    async getRequirement(requirementId = null, scholarshipId = null) {
+        const tx = this.db.transaction('requirements', 'readonly');
+        const store = tx.objectStore('requirements');
+
+        return new Promise((resolve, reject) => {
+            if (requirementId) {
+                const request = store.get(requirementId);
+                request.onsuccess = () => resolve(request.result || null);
+                request.onerror = () => reject(request.error);
+            } else if (scholarshipId) {
+                const index = store.index('scholarship_id');
+                const request = index.getAll(scholarshipId);
+                request.onsuccess = () => resolve(request.result || []);
+                request.onerror = () => reject(request.error);
+            } else {
+                const request = store.getAll();
+                request.onsuccess = () => resolve(request.result || []);
+                request.onerror = () => reject(request.error);
+            }
+        });
+    }
+
+    async updateRequirement(requirementId, updates) {
+        const tx = this.db.transaction('requirements', 'readwrite');
+        const store = tx.objectStore('requirements');
+
+        return new Promise((resolve, reject) => {
+            const request = store.get(requirementId);
+            request.onsuccess = () => {
+                const requirement = request.result;
+                if (!requirement) {
+                    reject(new Error('Requirement not found'));
+                    return;
+                }
+
+                Object.assign(requirement, updates);
+                requirement.updated_at = new Date().toISOString();
+
+                const updateRequest = store.put(requirement);
+                updateRequest.onsuccess = () => resolve(true);
+                updateRequest.onerror = () => reject(updateRequest.error);
+            };
+            request.onerror = () => reject(request.error);
+        });
+    }
+
+    async deleteRequirement(requirementId) {
+        const tx = this.db.transaction(['requirements', 'application_requirements'], 'readwrite');
+        const reqStore = tx.objectStore('requirements');
+        const appReqStore = tx.objectStore('application_requirements');
+
+        return new Promise((resolve, reject) => {
+            // Delete related application requirements
+            const reqIndex = appReqStore.index('requirement_id');
+            const appReqRequest = reqIndex.getAll(requirementId);
+            appReqRequest.onsuccess = () => {
+                appReqRequest.result.forEach(appReq => {
+                    try {
+                        appReqStore.delete(appReq.app_requirement_id);
+                    } catch (e) {
+                        // Ignore if already deleted
+                    }
+                });
+            };
+            appReqRequest.onerror = () => {}; // Continue even if index fails
+
+            // Delete requirement
+            const request = reqStore.delete(requirementId);
+            request.onsuccess = () => resolve(true);
+            request.onerror = () => reject(request.error);
+            
+            // Keep transaction alive
+            tx.oncomplete = () => {};
+            tx.onerror = () => reject(tx.error);
+        });
+    }
+
+    // ========== APPLICATION REQUIREMENT CRUD ==========
+    async createApplicationRequirement(data) {
+        const tx = this.db.transaction('application_requirements', 'readwrite');
+        const store = tx.objectStore('application_requirements');
+
+        const appRequirement = {
+            application_id: data.application_id,
+            requirement_id: data.requirement_id,
+            submitted: data.submitted || false,
+            document_id: data.document_id || null,
+            notes: data.notes || null,
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString()
+        };
+
+        return new Promise((resolve, reject) => {
+            const request = store.add(appRequirement);
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+        });
+    }
+
+    async getApplicationRequirement(applicationId = null, requirementId = null, submitted = null) {
+        const tx = this.db.transaction('application_requirements', 'readonly');
+        const store = tx.objectStore('application_requirements');
+
+        return new Promise((resolve, reject) => {
+            if (applicationId) {
+                const index = store.index('application_id');
+                const request = index.getAll(applicationId);
+                request.onsuccess = () => {
+                    let results = request.result || [];
+                    if (requirementId) {
+                        results = results.filter(ar => ar.requirement_id === requirementId);
+                    }
+                    if (submitted !== null) {
+                        results = results.filter(ar => ar.submitted === submitted);
+                    }
+                    resolve(results);
+                };
+                request.onerror = () => reject(request.error);
+            } else if (requirementId) {
+                const index = store.index('requirement_id');
+                const request = index.getAll(requirementId);
+                request.onsuccess = () => {
+                    let results = request.result || [];
+                    if (submitted !== null) {
+                        results = results.filter(ar => ar.submitted === submitted);
+                    }
+                    resolve(results);
+                };
+                request.onerror = () => reject(request.error);
+            } else {
+                const request = store.getAll();
+                request.onsuccess = () => {
+                    let results = request.result || [];
+                    if (submitted !== null) {
+                        results = results.filter(ar => ar.submitted === submitted);
+                    }
+                    resolve(results);
+                };
+                request.onerror = () => reject(request.error);
+            }
+        });
+    }
+
+    async updateApplicationRequirement(appRequirementId, updates) {
+        const tx = this.db.transaction('application_requirements', 'readwrite');
+        const store = tx.objectStore('application_requirements');
+
+        return new Promise((resolve, reject) => {
+            const request = store.get(appRequirementId);
+            request.onsuccess = () => {
+                const appRequirement = request.result;
+                if (!appRequirement) {
+                    reject(new Error('Application requirement not found'));
+                    return;
+                }
+
+                Object.assign(appRequirement, updates);
+                appRequirement.updated_at = new Date().toISOString();
+
+                const updateRequest = store.put(appRequirement);
+                updateRequest.onsuccess = () => resolve(true);
+                updateRequest.onerror = () => reject(updateRequest.error);
+            };
+            request.onerror = () => reject(request.error);
+        });
+    }
+
+    async deleteApplicationRequirement(appRequirementId) {
+        const tx = this.db.transaction('application_requirements', 'readwrite');
+        const store = tx.objectStore('application_requirements');
+
+        return new Promise((resolve, reject) => {
+            const request = store.delete(appRequirementId);
+            request.onsuccess = () => resolve(true);
+            request.onerror = () => reject(request.error);
+        });
+    }
+
     // ========== EXPORT/IMPORT ==========
     async exportData() {
         const users = await this.getUser();
         const scholarships = await this.getScholarship();
         const applications = await this.getApplication();
         const documents = await this.getDocument();
+        const requirements = await this.getRequirement();
+        const applicationRequirements = await this.getApplicationRequirement();
 
         return {
             users,
             scholarships,
             applications,
             documents,
+            requirements,
+            application_requirements: applicationRequirements,
             metadata: {
                 last_sync: new Date().toISOString(),
                 version: '1.0'
